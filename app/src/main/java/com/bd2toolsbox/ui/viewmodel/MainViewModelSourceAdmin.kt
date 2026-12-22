@@ -642,7 +642,6 @@ internal fun MainViewModel.rescanAllModSourcesImpl(preserveSelection: Boolean) {
             }
 
             try {
-                refreshBundleCleanStates()
                 withContext(Dispatchers.Main) { prewarmPcExclusiveCatalog() }
                 val scanQuality = _selectedQuality.value
                 val catalogHashes = catalogBundleMeta.orEmpty().mapValues { it.value.second }
@@ -731,7 +730,10 @@ internal fun MainViewModel.rescanAllModSourcesImpl(preserveSelection: Boolean) {
                     captureModListSnapshot(visible)
                 }
                 // 只给实际提交的列表写快照，失效扫描不覆盖快照。
-                if (published != null) saveModListSnapshot(published)
+                if (published != null) {
+                    saveModListSnapshot(published)
+                    refreshScanStatesInBackground()
+                }
             } catch (e: ModRepository.IncompleteScanException) {
                 Log.w("MainViewModel", "扫描未完成，保留上次列表", e)
                 withContext(Dispatchers.Main) {
@@ -745,6 +747,33 @@ internal fun MainViewModel.rescanAllModSourcesImpl(preserveSelection: Boolean) {
             }
 
             if (!pendingScan) break
+        }
+    }
+}
+
+private var scanStateJob: kotlinx.coroutines.Job? = null
+
+/** Cek file game setelah daftar mod tampil, lalu perbarui status tiap mod. */
+private fun MainViewModel.refreshScanStatesInBackground() {
+    scanStateJob?.cancel()
+    scanStateJob = viewModelScope.launch(Dispatchers.IO) {
+        try {
+            val start = System.currentTimeMillis()
+            refreshBundleCleanStates()
+            Log.i("MainViewModel", "Cek file game: ${System.currentTimeMillis() - start} ms")
+            val current = _modsList.value
+            val context = appContext ?: return@launch
+            val updated = bridged_applyInstallState(validateMods(context, current))
+            withContext(Dispatchers.Main) {
+                if (_modsList.value === current) {
+                    _modsList.value = updated
+                    captureModListSnapshot(updated)
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MainViewModel", "Cek file game gagal", e)
         }
     }
 }

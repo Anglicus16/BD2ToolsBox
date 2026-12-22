@@ -137,6 +137,7 @@ data class AccessReadyState(
 
 @Suppress("DEPRECATION")
 fun queryShizukuStepState(context: Context): ShizukuStepState {
+    if (android.os.Build.VERSION.SDK_INT <= 29) return if (android.os.Environment.getExternalStorageDirectory().canWrite()) ShizukuStepState.READY else ShizukuStepState.PERMISSION_NEEDED
     try {
         context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
     } catch (_: PackageManager.NameNotFoundException) {

@@ -43,13 +43,17 @@ internal class CompositeGameFileAccess(
         _transportMode.value = mode
     }
 
-    fun activeBackend(): ActiveAccessBackend = selectActiveBackend(
+    private val direct = android.os.Build.VERSION.SDK_INT <= 29
+
+    fun activeBackend(): ActiveAccessBackend = if (direct) {
+        if (shizuku.isAvailable()) ActiveAccessBackend.SHIZUKU else ActiveAccessBackend.NONE
+    } else selectActiveBackend(
         mode = _transportMode.value,
         shizukuAvailable = shizuku.isAvailable(),
         localAdbAvailable = localAdb.isAvailable(),
     )
 
-    private fun activeDelegate(): GameFileAccess = when (activeBackend()) {
+    private fun activeDelegate(): GameFileAccess = if (direct) shizuku else when (activeBackend()) {
         ActiveAccessBackend.LOCAL_ADB -> localAdb
         ActiveAccessBackend.SHIZUKU -> shizuku
         ActiveAccessBackend.NONE -> when (_transportMode.value) {
@@ -73,13 +77,13 @@ internal class CompositeGameFileAccess(
 
     override fun isAvailable(): Boolean = activeBackend() != ActiveAccessBackend.NONE
 
-    override fun isRunning(): Boolean = when (_transportMode.value) {
+    override fun isRunning(): Boolean = direct || when (_transportMode.value) {
         AccessTransportMode.SHIZUKU -> shizuku.isRunning()
         AccessTransportMode.LOCAL_ADB -> localAdb.isRunning()
         AccessTransportMode.AUTO -> shizuku.isRunning() || localAdb.isRunning()
     }
 
-    override fun hasPermission(): Boolean = when (_transportMode.value) {
+    override fun hasPermission(): Boolean = if (direct) shizuku.hasPermission() else when (_transportMode.value) {
         AccessTransportMode.SHIZUKU -> shizuku.hasPermission()
         AccessTransportMode.LOCAL_ADB -> localAdb.hasPermission()
         AccessTransportMode.AUTO -> localAdb.isAvailable() || shizuku.hasPermission()

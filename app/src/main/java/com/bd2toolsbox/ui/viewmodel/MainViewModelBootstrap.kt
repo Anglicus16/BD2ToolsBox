@@ -194,6 +194,7 @@ internal fun MainViewModel.initializeImpl() {
     registerShizukuListeners()
     LocalAdbManager.addAvailabilityListener(localAdbAvailabilityListener)
     refreshShizukuReadiness()
+    if (android.os.Build.VERSION.SDK_INT <= 29) reconcileOnShizukuConnect()
 
     // 界面重建恢复：转换/装入与文件索引在进程级前台服务与脱离 UI 的作用域上运行，
     // 长时间切后台后 ROM 可能销毁并重建 Activity/ViewModel。此处第一时间接回进程内

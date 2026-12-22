@@ -189,6 +189,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT <= 29 && !android.os.Environment.getExternalStorageDirectory().canWrite()) {
+            requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 2001)
+        }
         // 更新包下载完成的系统广播。EXPORTED 而非 NOT_EXPORTED：部分国产
         // ROM 对 NOT_EXPORTED 接收器的系统广播投递不可靠（实测过弹框不出现
         // 的场景），DownloadManager 广播本身无敏感数据，EXPORTED 更稳。

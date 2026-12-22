@@ -163,23 +163,27 @@ class ShizukuGameFileAccess internal constructor() : GameFileAccess, TargetWrite
 
     override fun isAvailable(): Boolean = isRunning() && hasPermission()
 
-    override fun isRunning(): Boolean = try {
+    private val direct = android.os.Build.VERSION.SDK_INT <= 29
+    private val localService: IFileService by lazy { ShizukuFileService() }
+
+    override fun isRunning(): Boolean = direct || try {
         Shizuku.pingBinder()
     } catch (_: Throwable) {
         false
     }
 
-    override fun hasPermission(): Boolean = try {
+    override fun hasPermission(): Boolean = if (direct) android.os.Environment.getExternalStorageDirectory().canWrite() else try {
         Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     } catch (_: Throwable) {
         false
     }
 
     override fun requestPermission(requestCode: Int) {
-        Shizuku.requestPermission(requestCode)
+        if (!direct) Shizuku.requestPermission(requestCode)
     }
 
     private suspend fun requireService(): Pair<IFileService?, String?> {
+        if (direct) return if (hasPermission()) localService to null else null to "Izinkan akses penyimpanan, lalu coba lagi."
         if (!isRunning()) {
             return null to "Shizuku 未运行，请先启动 Shizuku 再重试。"
         }
@@ -191,7 +195,7 @@ class ShizukuGameFileAccess internal constructor() : GameFileAccess, TargetWrite
         return service to ("无法连接 Shizuku 文件服务，请重启 Shizuku 后重试。".takeIf { service == null })
     }
 
-    private fun liveService(): IFileService? = fileService?.takeIf { it.asBinder().isBinderAlive }
+    private fun liveService(): IFileService? = if (direct) localService else fileService?.takeIf { it.asBinder().isBinderAlive }
 
     private suspend fun ensureServiceBound(): IFileService? {
         liveService()?.let { return it }
