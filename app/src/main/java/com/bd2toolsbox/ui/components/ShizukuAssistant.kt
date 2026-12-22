@@ -71,6 +71,7 @@ enum class ShizukuStepState { NOT_INSTALLED, NOT_RUNNING, PERMISSION_NEEDED, REA
 
 @Suppress("DEPRECATION")
 fun queryShizukuStepState(context: Context): ShizukuStepState {
+    if (android.os.Build.VERSION.SDK_INT <= 29) return if (android.os.Environment.getExternalStorageDirectory().canWrite()) ShizukuStepState.READY else ShizukuStepState.PERMISSION_NEEDED
     try {
         context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
     } catch (_: PackageManager.NameNotFoundException) {

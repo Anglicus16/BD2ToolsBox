@@ -6,6 +6,7 @@
     <!-- 不声明 READ_EXTERNAL_STORAGE / MANAGE_EXTERNAL_STORAGE（T15 删除）：mod 目录走 SAF
          持久授权，游戏目录走 Shizuku，产物写 Download 走 MediaStore。两者从未被请求，
          声明只会让权限列表多出一项「全部文件访问」。 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
     <!-- 批量预解包用前台服务承载：十几分钟的 CPU 密集任务，不然息屏久了进程会被回收。
@@ -30,6 +31,7 @@
          不认识这个属性，直接忽略。全部 native 换成 16 KB 对齐后改成 disabled（见 T15.md）。 -->
     <application
         android:name=".Bd2Application"
+        android:requestLegacyExternalStorage="true"
         android:largeHeap="true"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

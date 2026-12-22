@@ -601,6 +601,7 @@ class MainViewModel @Inject constructor(
         Shizuku.addBinderDeadListener(shizukuBinderDead)
         Shizuku.addRequestPermissionResultListener(shizukuPermissionResult)
         refreshShizukuReadiness()
+        if (android.os.Build.VERSION.SDK_INT <= 29) reconcileOnShizukuConnect()
 
         // 界面重建恢复：扫描在 installScope（进程级）上跑，MIUI 等激进 ROM 会把
         // 后台 Activity 连同 ViewModel 回收掉 —— 用户从通知栏点回来时拿到的是新
@@ -4534,6 +4535,33 @@ class MainViewModel @Inject constructor(
 
     private val clearSelectionForNextScan = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    private var scanStateJob: kotlinx.coroutines.Job? = null
+
+    /** Cek file game setelah daftar mod tampil, lalu perbarui status tiap mod. */
+    private fun refreshScanStatesInBackground() {
+        scanStateJob?.cancel()
+        scanStateJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val start = System.currentTimeMillis()
+                refreshBundleCleanStates()
+                Log.i("MainViewModel", "Cek file game: ${System.currentTimeMillis() - start} ms")
+                val current = _modsList.value
+                val context = appContext ?: return@launch
+                val updated = applyInstallState(validateMods(context, current))
+                withContext(Dispatchers.Main) {
+                    if (_modsList.value === current) {
+                        _modsList.value = updated
+                        captureModListSnapshot(updated)
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("MainViewModel", "Cek file game gagal", e)
+            }
+        }
+    }
+
     fun rescanAllModSources(preserveSelection: Boolean = false) {
         if (!preserveSelection) clearSelectionForNextScan.set(true)
         markBundleCleanStatesDirty()
@@ -4557,7 +4585,6 @@ class MainViewModel @Inject constructor(
 
                 try {
                     isUpdatingCharacters.first { !it }
-                    refreshBundleCleanStates()
                     withContext(Dispatchers.Main) { prewarmPcExclusiveCatalog() }
                     val scanQuality = _selectedQuality.value
                     val catalogHashes = catalogBundleMeta.orEmpty().mapValues { it.value.second }
@@ -4643,7 +4670,10 @@ class MainViewModel @Inject constructor(
                         captureModListSnapshot(visible)
                     }
                     // 只给实际提交的列表写快照，失效扫描不覆盖快照。
-                    if (published != null) saveModListSnapshot(published)
+                    if (published != null) {
+                        saveModListSnapshot(published)
+                        refreshScanStatesInBackground()
+                    }
                 } catch (e: ModRepository.IncompleteScanException) {
                     Log.w("MainViewModel", "扫描未完成，保留上次列表", e)
                     withContext(Dispatchers.Main) {
